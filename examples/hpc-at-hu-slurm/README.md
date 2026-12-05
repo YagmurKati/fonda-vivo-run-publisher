@@ -49,9 +49,11 @@ line of each program). From that file the collector finds the stages:
 
 - every sampling interval belongs to the program that used the most CPU in it;
 - consecutive intervals of the same program form a stage;
-- a stage shorter than three sampling intervals or 3% of the job joins a
-  neighbouring stage, so short helper programs do not become stages; at most
-  12 stages;
+- a stage shorter than two sampling intervals or 1% of the job joins a
+  neighbouring stage (the same program on both sides, otherwise the shorter
+  neighbour), so a short helper such as a mesh generator joins the case
+  preparation around it, while a short preparation before a long simulation
+  stays a stage; at most 12 stages;
 - each stage gets its start, end, CPU time (scaled to the job's `TotalCPU`),
   peak memory and its share of the job's energy and carbon.
 

@@ -84,6 +84,26 @@ class DetectionTests(unittest.TestCase):
         self.assertAlmostEqual(found[1]["end"] - found[1]["start"], 40, delta=2)
         self.assertEqual(found[1]["rss_kb_peak"], 453_000)
 
+    def test_short_preparation_before_a_long_solver_is_a_stage(self):
+        # Job 1697657 on HPC@HU: 1 s idle, 1 s run_case.py, 1 s blockMesh, 67 s harvesterPilotRun.
+        samples, prep, mesh, solver = {}, 0.0, 0.0, 0.0
+        for i in range(71):
+            row = {WRAPPER: (1, 0.05, 3000)}
+            if i >= 2:
+                prep += 0.5 if i == 2 else 0.04
+            row[PREP] = (1, prep, 50_000)
+            if i == 3:
+                mesh = 0.4
+                row[MESH] = (1, mesh, 20_000)
+            if i >= 4:
+                solver += 0.87
+                row[SOLVER] = (1, solver, 400_000)
+            samples[1000.0 + i] = row
+        found = stages.detect_stages(samples)
+        self.assertEqual([s["key"] for s in found], ["run_case.py", "harvesterPilotRun"])
+        self.assertEqual(found[0]["programs"][:2], ["run_case.py", "blockMesh"])
+        self.assertAlmostEqual(found[0]["end"] - found[0]["start"], 3, delta=0.01)
+
     def test_single_program_gives_no_stages(self):
         samples = {1000.0 + i: {SOLVER: (1, 0.9 * i, 1000)} for i in range(30)}
         self.assertEqual(stages.detect_stages(samples), [])

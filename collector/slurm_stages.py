@@ -7,8 +7,11 @@ so far and its memory. From these lines:
 1. Each sampling interval is given to the program that used the most CPU in
    it (idle intervals join the stage before them).
 2. Consecutive intervals of the same program form a segment. Segments that
-   are shorter than a few sampling intervals or a small part of the job join
-   a neighbour, so short helper programs do not become stages.
+   are shorter than two sampling intervals or 1% of the job join a
+   neighbour: the one with the same program on both sides, otherwise the
+   shorter one. So a short helper program (a mesh generator during case
+   preparation, a blip during a long solver run) joins the stage around it,
+   while a short preparation before a long simulation stays a stage.
 3. Each remaining segment is a stage, with its start, end, CPU time, peak
    memory and a share of the job's energy.
 
@@ -24,8 +27,8 @@ import re
 import statistics
 import sys
 
-MIN_STAGE_FRACTION = 0.03  # a stage is at least 3% of the sampled time ...
-MIN_STAGE_INTERVALS = 3  # ... and at least three sampling intervals long
+MIN_STAGE_FRACTION = 0.01  # a stage is at least 1% of the sampled time ...
+MIN_STAGE_INTERVALS = 2  # ... and at least two sampling intervals long
 MAX_STAGES = 12
 IDLE_CPU_FRACTION = 0.05  # interval with less than 5% of one CPU in use = idle
 
@@ -175,7 +178,7 @@ def _smooth(segments, min_length):
         if prev and nxt and prev["key"] == nxt["key"]:
             target = prev
         elif prev and nxt:
-            target = prev if _length(prev) >= _length(nxt) else nxt
+            target = prev if _length(prev) <= _length(nxt) else nxt
         else:
             target = prev or nxt
         segments[i] = dict(key=target["key"], intervals=segments[i]["intervals"])
