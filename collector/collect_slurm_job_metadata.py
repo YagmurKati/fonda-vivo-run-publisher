@@ -41,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collect_nextflow_run_metadata import add_resource, ttl_literal as literal, ttl_uri as uri, ttl_label as label
 from collect_nextflow_run_metadata import slugify, workflow_stage_uri, workflow_stage_predicates
 import slurm_stages
+import run_parameters
 
 UTC = timezone.utc
 BASE = "http://example.org/vivo-import/run-metadata/"
@@ -671,6 +672,11 @@ def build_ttl(summary, args, tz):
             props.append(("rm:codeCommitLink", literal(args.code_repo_url.rstrip("/") + "/commit/" + commit, "xsd:anyURI")))
     if args.description:
         props.append(("dcterms:description", label(args.description)))
+    props += [("rm:runParameter", literal(run_parameters.parameter_text(p)))
+              for p in s.get("parameters") or [] if p.get("show")]
+    props += [("rm:inputFile", literal(run_parameters.input_file_text(row))) for row in s.get("input_files") or []]
+    if s.get("configuration_id"):
+        props.append(("rm:runConfiguration", literal(s["configuration_id"])))
     add_resource(lines, uri(run), props)
     for proc_uri, predicates in processes:
         add_resource(lines, uri(proc_uri), predicates)
@@ -735,8 +741,13 @@ def build_args(argv=None):
                         help="Stage names of this workflow (program<TAB>name); default "
                              "~/.fonda-vivo/stage-names/<workflow>.tsv")
     parser.add_argument("--confirm-stages", choices=("ask", "propose"), default="ask",
-                        help="ask: ask for names not yet in the stage names file (publishing); "
-                             "propose: show proposed names without asking (dry run)")
+                        help="ask: ask for stage names and settings not yet confirmed for the workflow "
+                             "(publishing); propose: show proposals without asking (dry run)")
+    parser.add_argument("--no-parameters", action="store_true",
+                        help="Publish the run without its settings, input files and configuration ID")
+    parser.add_argument("--parameters-file", type=Path,
+                        help="Which settings of this workflow are shown (name<TAB>show|hide<TAB>unit<TAB>meaning); "
+                             "default ~/.fonda-vivo/parameters/<workflow>.tsv")
     parser.add_argument("--sacct-file", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     absolute_uri(args.workflow_uri, "--workflow-uri")
@@ -797,11 +808,23 @@ def main(argv=None):
         if not summary["stages"]:
             print("NOTE: the job's processes show a single stage; the run is published without stages.",
                   file=sys.stderr)
+    summary["parameters"], summary["input_files"], summary["configuration_id"] = [], [], None
+    if not args.no_parameters:
+        parameters, inputs = run_parameters.collect(args.evidence_dir, summary["job_id"])
+        for row in inputs:
+            if row["bytes"] is None:
+                print(f"WARNING: input file {row['path']} was missing when the job started.", file=sys.stderr)
+        if parameters:
+            settings_file = args.parameters_file or run_parameters.default_settings_file(args.workflow_uri)
+            parameters = run_parameters.resolve(parameters, settings_file, args.workflow_uri, args.confirm_stages)
+        summary["parameters"], summary["input_files"] = parameters, inputs
+        summary["configuration_id"] = run_parameters.configuration_id(parameters, inputs)
     summary["carbon"] = None if args.no_carbon else fetch_carbon_optional(summary)
     ttl, run = build_ttl(summary, args, tz)
     args.output_dir.mkdir(parents=True)
     (args.output_dir / "run.ttl").write_text(ttl + "\n")
     public = {k: v for k, v in summary.items() if k != "fraction"}
+    public["configuration_id"] = summary["configuration_id"]
     public["stages"] = [{k: v for k, v in st.items() if k in (
         "name", "key", "programs", "start", "end", "cpu_seconds", "energy_joules", "memory_peak_gb")}
         for st in summary["stages"]]

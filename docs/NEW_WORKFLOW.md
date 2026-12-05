@@ -70,36 +70,15 @@ VIVO administrator: send an e-mail to
 
 ## HPC@HU (Slurm)
 
-One-time setup: [Connect HPC@HU to VIVO](../examples/hpc-at-hu-slurm/CONNECT_HPC_TO_VIVO.md).
+Follow [Publish the runs of a new workflow from HPC@HU](NEW_WORKFLOW_HPC.md),
+step by step from the first setup to the published run: the code in Git, the
+VIVO login, the workflow's title and address, the job file, the stage names
+and the settings shown on the run page.
 
-1. In `~/.fonda-vivo/slurm.env` set at least:
-
-   ```bash
-   WORKFLOW_URI="http://example.org/vivo-import/run-metadata/workflow/SHORT-NAME"
-   WORKFLOW_LABEL="Title of the workflow"
-   RUN_LABEL="Title of the workflow"
-   RUN_OPERATOR_URI="https://fonda.hu-berlin.de/?page_id=2066#REPLACE_ME"
-   CODE_REPO_URL="https://github.com/OWNER/REPOSITORY"
-   ```
-
-   Without Nextflow also set `GIT_COMMIT` and leave `NEXTFLOW_LAUNCH_DIR` and
-   `NEXTFLOW_TRACE_GLOB` empty. All settings:
-   [Describe the workflow](../examples/hpc-at-hu-slurm/COLLECT_AND_PUBLISH.md#1-describe-the-workflow).
-2. Start the workflow through the job file, with its command wrapped as in
-   [`job.sbatch.example`](../examples/hpc-at-hu-slurm/job.sbatch.example).
-   The energy is read while the job runs, so a job that was started without
-   this cannot be published with energy afterwards.
-3. Continue with steps 3 to 6 of
-   [Collect and publish a run](../examples/hpc-at-hu-slurm/COLLECT_AND_PUBLISH.md#3-run-the-job).
-4. After the first published run, set `WORKFLOW_LABEL=""`: the page exists now.
-
-What a run without Nextflow contains: start, end, duration, status, CPU time,
-peak memory, energy, the carbon estimate, node hardware, run by, code link
-and commit, and its stages, found from the programs that used the CPU (you
-confirm their names when you publish; see
-[Stages of jobs without Nextflow](../examples/hpc-at-hu-slurm/README.md#stages-of-jobs-without-nextflow)).
-It has no workflow engine, no task count and no container images; these are
-read from the Nextflow log and trace.
+Any program works, as long as the whole run is one Slurm job on one node.
+Tasks that a workflow system submits as separate Slurm jobs are not included.
+A run without Nextflow has no workflow engine, task count or container
+images; its stages are found from the programs that used the CPU.
 
 ## FONDA Kubernetes cluster with Nextflow
 

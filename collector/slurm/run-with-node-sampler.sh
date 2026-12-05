@@ -19,6 +19,23 @@
 # when). The file stays in the evidence directory; only the stage names that
 # the user confirms, with their times and totals, are published.
 #
+# Settings and inputs of the run (optional, set in the job file before this
+# script is called):
+#   VIVO_PARAMETER_FILES  configuration files the program reads its settings
+#                         from (JSON, TOML, YAML, INI or name=value lines),
+#                         separated by spaces. They are copied to
+#                         EVIDENCE_DIR/parameter-files/ before the command
+#                         starts; the collector publishes their values.
+#   VIVO_INPUT_FILES      input files (data, meshes, binaries), separated by
+#                         spaces; shell patterns are allowed. Their size and
+#                         SHA-256 are recorded while the command runs.
+# Both are listed in EVIDENCE_DIR/input-files.tsv:
+#   role  path  bytes  sha256  copy
+# Paths are taken relative to the current directory. Files larger than
+# VIVO_HASH_MAX_BYTES (default 20 GB) get their size only.
+# The command sees VIVO_EVIDENCE=EVIDENCE_DIR; collector/slurm/vivo-param
+# NAME VALUE [UNIT] [MEANING] adds a setting that appears nowhere else.
+#
 # The command runs as a child of this script. TERM, INT, HUP, USR1 and USR2
 # sent to this script (for example Slurm's --signal=B:USR1@...) are passed on
 # to it. The command's exit status is returned unchanged.
@@ -77,7 +94,7 @@ processes() {
         # fields 14 and 15 (utime, stime) and 24 (rss) of /proc/PID/stat
         cpu = (s[12] + s[13]) / tck
         a = cmd[p]; gsub(/\t/, " ", a); gsub(/\t/, " ", comm)
-        if (length(a) > 300) a = substr(a, 1, 300)
+        if (length(a) > 4000) a = substr(a, 1, 4000)
         key = comm "\t" a
         count[key]++; cpus[key] += cpu; rss[key] += s[22] * pkb
       }
@@ -120,10 +137,52 @@ sample() {
 } > "$EVIDENCE_DIR/job-info.tsv"
 "$(dirname "$0")/node-info.sh" > "$EVIDENCE_DIR/node-info.tsv" 2>/dev/null || true
 
+INPUTS="$EVIDENCE_DIR/input-files.tsv"
+HASH_MAX="${VIVO_HASH_MAX_BYTES:-20000000000}"
+file_line() {  # role path [copy]
+  local bytes sum="-"
+  bytes="$(stat -L -c %s "$2" 2>/dev/null)" || { printf '%s\t%s\tmissing\t-\t-\n' "$1" "$2"; return; }
+  if (( bytes <= HASH_MAX )); then sum="$(sha256sum < "$2" 2>/dev/null | cut -d' ' -f1)"; fi
+  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$bytes" "${sum:--}" "${3:--}"
+}
+: > "$INPUTS"
+# Configuration files: copied now, before the command can change them.
+if [[ -n "${VIVO_PARAMETER_FILES:-}" ]]; then
+  mkdir -p "$EVIDENCE_DIR/parameter-files"
+  n=0
+  set -f; parameter_files=( $VIVO_PARAMETER_FILES ); set +f
+  for f in "${parameter_files[@]}"; do
+    n=$((n + 1))
+    copy="parameter-files/$n-$(basename "$f")"
+    if [[ -f "$f" ]] && (( $(stat -L -c %s "$f") <= 10000000 )); then
+      cp -p "$f" "$EVIDENCE_DIR/$copy" 2>/dev/null || copy="-"
+    else
+      copy="-"
+    fi
+    file_line parameters "$f" "$copy" >> "$INPUTS"
+  done
+fi
+export VIVO_EVIDENCE="$EVIDENCE_DIR"
+
 # The command keeps this script's standard input (a command started with &
 # would otherwise read from /dev/null).
 "$@" <&0 &
 CMD_PID=$!
+# Input files are hashed while the command runs (large files take a while).
+HASH_PID=""
+if [[ -n "${VIVO_INPUT_FILES:-}" ]]; then
+  (
+    trap - TERM INT HUP USR1 USR2
+    set -f; patterns=( $VIVO_INPUT_FILES ); set +f
+    shopt -s nullglob
+    for pattern in "${patterns[@]}"; do
+      matches=( $pattern )
+      if (( ${#matches[@]} == 0 )); then printf 'input\t%s\tmissing\t-\t-\n' "$pattern"; fi
+      for f in "${matches[@]}"; do [[ -f "$f" ]] && file_line input "$f"; done
+    done
+  ) >> "$INPUTS" &
+  HASH_PID=$!
+fi
 for signal in TERM INT HUP USR1 USR2; do
   trap "kill -s $signal \"\$CMD_PID\" 2>/dev/null" "$signal"
 done
@@ -155,6 +214,7 @@ done
 kill "$SAMPLER_PID" 2>/dev/null
 wait "$SAMPLER_PID" 2>/dev/null
 sample
+[[ -n "$HASH_PID" ]] && wait "$HASH_PID" 2>/dev/null
 rm -rf "$SAMPLER_TMP"
 {
   printf 'command_end_epoch\t%s\n' "$(date +%s.%N)"

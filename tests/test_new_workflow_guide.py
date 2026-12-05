@@ -63,5 +63,45 @@ class NewWorkflowGuideTests(unittest.TestCase):
         self.assertNotIn("--exclusive", self.text)
 
 
+class HpcGuideTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.path = ROOT / "docs" / "NEW_WORKFLOW_HPC.md"
+        self.text = self.path.read_text(encoding="utf-8")
+
+    def test_links_and_anchors(self) -> None:
+        own = anchors(self.text)
+        for target in re.findall(r"\]\(([^)]+)\)", self.text):
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            path, _, anchor = target.partition("#")
+            file = (self.path.parent / path).resolve() if path else self.path
+            with self.subTest(link=target):
+                self.assertTrue(file.exists(), target)
+                if anchor:
+                    self.assertIn(anchor, own if not path else anchors(file.read_text(encoding="utf-8")))
+
+    def test_named_scripts_and_settings_exist(self) -> None:
+        for script in ("collector/slurm/run-with-node-sampler.sh", "collector/slurm/vivo-param",
+                       "examples/hpc-at-hu-slurm/publish-slurm-job.sh", "examples/hpc-at-hu-slurm/remove-slurm-job.sh",
+                       "tests/test_slurm_collector.py", "tests/test_slurm_stages.py"):
+            self.assertIn(script.split("/")[-1].replace(".py", ""), self.text)
+            self.assertTrue((ROOT / script).exists(), script)
+        publish = (ROOT / "examples/hpc-at-hu-slurm/publish-slurm-job.sh").read_text(encoding="utf-8")
+        for name in ("FONDA_SLURM_ENV", "--no-stages", "--no-parameters", "--visibility"):
+            self.assertIn(name, publish)
+            self.assertIn(name, self.text)
+        sampler = (ROOT / "collector/slurm/run-with-node-sampler.sh").read_text(encoding="utf-8")
+        for name in ("VIVO_PARAMETER_FILES", "VIVO_INPUT_FILES", "SAMPLE_INTERVAL"):
+            self.assertIn(name, sampler)
+            self.assertIn(name, self.text)
+
+    def test_no_partition_or_exclusive_lines(self) -> None:
+        self.assertNotIn("--exclusive", self.text)
+        self.assertNotRegex(self.text, r"(?m)^#SBATCH\s+--partition")
+
+    def test_linked_from_the_overview(self) -> None:
+        self.assertIn("NEW_WORKFLOW_HPC.md", GUIDE.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

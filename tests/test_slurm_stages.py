@@ -235,7 +235,7 @@ class CollectorTests(unittest.TestCase):
                 "--sacct-file", str(self.root / "sacct.txt"), "--workflow-uri", WORKFLOW,
                 "--workflow-label", "Energy harvesting from turbulence with a damped 2D body",
                 "--run-operator-uri", "https://fonda.hu-berlin.de/?page_id=2066#YagmurKati", "--no-carbon",
-                "--stage-names", str(self.names), *extra]
+                "--stage-names", str(self.names), "--no-parameters", *extra]
         with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err, \
                 mock.patch("sys.stdin", stdin or io.StringIO("")):
             slurm.main(argv)

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Record one setting of the run for VIVO, from inside a job started with
+# run-with-node-sampler.sh. Only for values that are not already on a program's
+# command line or in a file named in VIVO_PARAMETER_FILES.
+# Usage: vivo-param NAME VALUE [UNIT] [MEANING]
+set -euo pipefail
+if [[ $# -lt 2 || $# -gt 4 ]]; then
+  printf 'Usage: %s NAME VALUE [UNIT] [MEANING]\n' "$0" >&2
+  exit 2
+fi
+if [[ -z "${VIVO_EVIDENCE:-}" || ! -d "$VIVO_EVIDENCE" ]]; then
+  printf 'vivo-param: VIVO_EVIDENCE is not set; call it inside a job started with run-with-node-sampler.sh\n' >&2
+  exit 2
+fi
+clean() { printf '%s' "$1" | tr '\t\n\r' '   '; }
+printf '%s\t%s\t%s\t%s\n' "$(clean "$1")" "$(clean "$2")" "$(clean "${3:-}")" "$(clean "${4:-}")" \
+  >> "$VIVO_EVIDENCE/parameters.tsv"

@@ -331,6 +331,7 @@ audit files. See [Remove a published run](docs/USER_GUIDE.md#8-remove-a-publishe
 - [User guide](docs/USER_GUIDE.md)
 - [Administrator onboarding](docs/ADMIN_SETUP.md)
 - [Publish a workflow that is not listed](docs/NEW_WORKFLOW.md)
+- [Publish the runs of a new workflow from HPC@HU](docs/NEW_WORKFLOW_HPC.md)
 - [Adapting a Nextflow workflow](docs/ADAPT_NEXTFLOW.md)
 - [Node use of a run: exclusive or non-exclusive](docs/NODE_USE.md)
 - [Who can see your run](docs/RUN_VISIBILITY.md)

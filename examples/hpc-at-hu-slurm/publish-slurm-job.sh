@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Collect and publish one finished HPC@HU Slurm job. Run on the login node.
-# Usage: publish-slurm-job.sh JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages]
+# Usage: publish-slurm-job.sh JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages] [--no-parameters]
 # Settings come from ~/.fonda-vivo/slurm.env (see README.md).
 # --visibility: who may see the run page in VIVO; default RUN_VISIBILITY of slurm.env.
 # --no-stages: publish without stages. Otherwise the stages found in the job's
 #   processes are shown; a dry run proposes their names, publishing asks you to
 #   confirm names that are not yet in the stage names file of the workflow
 #   (STAGE_NAMES_FILE, default ~/.fonda-vivo/stage-names/<workflow>.tsv).
+# --no-parameters: publish without the run's settings and input files. Otherwise
+#   the settings found (command-line options, VIVO_PARAMETER_FILES, vivo-param)
+#   are listed; publishing asks once per workflow which of them to show
+#   (PARAMETERS_FILE, default ~/.fonda-vivo/parameters/<workflow>.tsv).
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 CONFIG="${FONDA_SLURM_ENV:-$HOME/.fonda-vivo/slurm.env}"
 usage() {
-  printf 'Usage: %s JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages]\n' "$0" >&2
+  printf 'Usage: %s JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages] [--no-parameters]\n' "$0" >&2
   exit 2
 }
 [[ $# -ge 1 ]] || usage
@@ -19,11 +23,13 @@ JOB_ID="$1"
 shift
 DRY_RUN=0
 NO_STAGES=0
+NO_PARAMETERS=0
 VISIBILITY_ARG=""
 while (($#)); do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
     --no-stages) NO_STAGES=1 ;;
+    --no-parameters) NO_PARAMETERS=1 ;;
     --visibility) (($# >= 2)) || usage; VISIBILITY_ARG="$2"; shift ;;
     *) usage ;;
   esac
@@ -43,12 +49,11 @@ OUT_DIR="$EVIDENCE_DIR/publication-$(date -u +%Y%m%dT%H%M%SZ)"
 collector_args=(--job-id "$JOB_ID" --evidence-dir "$EVIDENCE_DIR" --output-dir "$OUT_DIR"
                 --workflow-uri "$WORKFLOW_URI" --run-operator-uri "${RUN_OPERATOR_URI:-}")
 [[ -n "${WORKFLOW_LABEL:-}" ]] && collector_args+=(--workflow-label "$WORKFLOW_LABEL")
-if [[ "$NO_STAGES" == "1" ]]; then
-  collector_args+=(--no-stages)
-else
-  [[ -n "${STAGE_NAMES_FILE:-}" ]] && collector_args+=(--stage-names "$STAGE_NAMES_FILE")
-  if [[ "$DRY_RUN" == "1" ]]; then collector_args+=(--confirm-stages propose); else collector_args+=(--confirm-stages ask); fi
-fi
+if [[ "$NO_STAGES" == "1" ]]; then collector_args+=(--no-stages); fi
+if [[ "$NO_PARAMETERS" == "1" ]]; then collector_args+=(--no-parameters); fi
+[[ -n "${STAGE_NAMES_FILE:-}" ]] && collector_args+=(--stage-names "$STAGE_NAMES_FILE")
+[[ -n "${PARAMETERS_FILE:-}" ]] && collector_args+=(--parameters-file "$PARAMETERS_FILE")
+if [[ "$DRY_RUN" == "1" ]]; then collector_args+=(--confirm-stages propose); else collector_args+=(--confirm-stages ask); fi
 [[ -n "${RUN_LABEL:-}" ]] && collector_args+=(--run-label "$RUN_LABEL")
 [[ -n "${CODE_REPO_URL:-}" ]] && collector_args+=(--code-repo-url "$CODE_REPO_URL")
 [[ -n "${GIT_COMMIT:-}" ]] && collector_args+=(--git-commit "$GIT_COMMIT")

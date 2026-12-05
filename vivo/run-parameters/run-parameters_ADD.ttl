@@ -1,0 +1,41 @@
+# FONDA 2026-12-05: settings, input files and configuration ID of workflow runs.
+# Written by the HPC@HU collector (collector/run_parameters.py):
+#   rm:runParameter    "end-time-star = 100 (end time, nondimensional)"   one per shown setting
+#   rm:inputFile       "config/forcingCoeffs (123.5 kB, SHA-256 ...)"     one per input file
+#   rm:runConfiguration "76629daf38082543"   checksum of all settings and input files: runs with the
+#                                            same value ran with the same settings and inputs
+# Upload: Site Admin > Add/Remove RDF data > "add mixed RDF (instance and/or ontology)", format Turtle.
+# Undo:   the same file with "remove mixed RDF (instance and/or ontology)" (values stay in the data but
+#         are no longer shown).
+# After the upload, in Site Admin > Ontology editor > each of the three properties:
+#   property group: the same group as "git commit"; display rank: right after it;
+#   tick boxes: Display all roles; Publish all roles; Add/Edit/Drop only Site Admin and Curator
+#   (the values come from the publisher, nobody types them).
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix vitro: <http://vitro.mannlib.cornell.edu/ns/vitro/0.7#> .
+@prefix rm:    <http://example.org/ontology/run-metadata#> .
+
+rm:runParameter
+    a owl:DatatypeProperty ;
+    rdfs:label "setting"@en-US ;
+    rdfs:domain rm:RunMetadata ;
+    rdfs:range xsd:string ;
+    vitro:publicDescriptionAnnot "A setting the run used (name = value, unit, meaning), read from the programs' command lines, the configuration files of the run or set by the person who ran it. Which settings are shown is chosen once per workflow."@en-US ;
+    vitro:displayLimitAnnot "50"^^xsd:int .
+
+rm:inputFile
+    a owl:DatatypeProperty ;
+    rdfs:label "input file"@en-US ;
+    rdfs:domain rm:RunMetadata ;
+    rdfs:range xsd:string ;
+    vitro:publicDescriptionAnnot "A file the run read: its path, size and SHA-256 checksum when the job started. Two runs with the same checksum used the same file content."@en-US ;
+    vitro:displayLimitAnnot "50"^^xsd:int .
+
+rm:runConfiguration
+    a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "configuration ID"@en-US ;
+    rdfs:domain rm:RunMetadata ;
+    rdfs:range xsd:string ;
+    vitro:publicDescriptionAnnot "Checksum of all settings (also those not shown) and input files of the run, except values that change with every run such as the run ID. Runs with the same configuration ID ran with the same settings and inputs, so their time, CPU time and energy can be compared."@en-US .

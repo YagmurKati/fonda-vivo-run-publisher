@@ -35,6 +35,7 @@ Published example (nf-core/rangeland 1.0.0, test profile, with trace archive):
 | Container images | Apptainer images named in `.nextflow.log` (Nextflow jobs) |
 | Task count, workflow stages | Nextflow execution trace (Nextflow jobs) |
 | Workflow stages of other jobs | the job's processes, read while the job runs; names confirmed by you, see below |
+| Settings, input files, configuration ID | command-line options of the job's programs, `VIVO_PARAMETER_FILES`, `vivo-param`, `VIVO_INPUT_FILES` (size and SHA-256); see [Settings and input files](../../docs/NEW_WORKFLOW_HPC.md#settings-and-input-files) |
 | Trace archive | public HU-Box link, added by `archive-slurm-job.sh` (optional) |
 
 Not recorded: average memory. Slurm does not record memory use over time.
