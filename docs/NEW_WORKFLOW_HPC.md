@@ -504,7 +504,11 @@ Stages found from the job's processes:
   their name (`harvesterPilotRun`).
 - The proposed name is made from the main program's name.
 - One stage only: the run is published without stages. Parts shorter than two
-  sampling intervals or 1% of the run join the stage next to them.
+  sampling intervals or 1% of the run join the stage next to them, except a
+  program that already has a stage name in this workflow: it stays a stage
+  however short, so all runs of the workflow get the same stages. During the
+  first minute of a job its programs are read at 1-second steps, so short
+  start-up stages are seen.
 
 **How to choose a name.** For each stage, look at the program after
 `programs:` and ask: *what does my workflow do while this program runs?*

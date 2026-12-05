@@ -104,6 +104,32 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(found[0]["programs"][:2], ["run_case.py", "blockMesh"])
         self.assertAlmostEqual(found[0]["end"] - found[0]["start"], 3, delta=0.01)
 
+    def test_named_stage_stays_in_a_long_run(self):
+        # Job 1697672: 12 min; 1 s samples for the first minute, then 10 s; 3 s preparation, then the solver.
+        times = [1000.0 + i for i in range(61)] + [1060.0 + 10 * i for i in range(1, 66)]
+        samples, prep, solver = {}, 0.0, 0.0
+        for k, t in enumerate(times):
+            dt = t - times[k - 1] if k else 0
+            row = {WRAPPER: (1, 0.05, 3000)}
+            if t <= 1003:
+                prep += 0.9 * dt
+            else:
+                solver += 0.97 * dt
+                row[SOLVER] = (1, solver, 400_000)
+            row[PREP] = (1, prep, 50_000)
+            samples[t] = row
+        self.assertEqual(stages.detect_stages(samples), [])  # 3 s of 710 s: below the minimum
+        found = stages.detect_stages(samples, keep={"run_case.py"})
+        self.assertEqual([s["key"] for s in found], ["run_case.py", "harvesterPilotRun"])
+        self.assertAlmostEqual(found[0]["end"] - found[0]["start"], 3, delta=0.01)
+
+    def test_named_programs_of_the_names_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "names.tsv"
+            stages.write_names(path, WORKFLOW, {"run_case.py": "Case preparation", "run_case.py#2": "Check",
+                                                "harvesterPilotRun": "CFD", "blockMesh": "-"})
+            self.assertEqual(stages.named_programs(path), {"run_case.py", "harvesterPilotRun"})
+
     def test_single_program_gives_no_stages(self):
         samples = {1000.0 + i: {SOLVER: (1, 0.9 * i, 1000)} for i in range(30)}
         self.assertEqual(stages.detect_stages(samples), [])
@@ -272,6 +298,32 @@ class CollectorTests(unittest.TestCase):
         ttl, err = self.collect(stdin=TtyInput("Case preparation\nCFD and mechanics simulation\nResult check\n"))
         self.assertIn("Stage names saved", err)
         self.assertIn('rdfs:label "Result check"@en', ttl)
+
+
+class FastStartTests(unittest.TestCase):
+    def test_processes_are_read_at_1_s_steps_at_the_start_only(self):
+        script = ROOT / "collector" / "slurm" / "run-with-node-sampler.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "node.prom").write_text('node_cpu_seconds_total{cpu="0",mode="user"} 7.5\n')
+            (tmp / "ipmi.prom").write_text("ipmi_dcmi_power_consumption_watts 952\n")
+            env = dict(os.environ, NODE_EXPORTER_URL="file://" + str(tmp / "node.prom"),
+                       IPMI_EXPORTER_URL="file://" + str(tmp / "ipmi.prom"), SAMPLE_INTERVAL="3",
+                       START_SECONDS="4", SLURM_JOB_ID="11")
+            result = subprocess.run([str(script), str(tmp / "ev"), "--", "sleep", "7.5"], env=env,
+                                    capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            node = [float(line.split("\t")[0]) for line in (tmp / "ev" / "node-samples.tsv").read_text().splitlines()]
+            self.assertEqual([round(b - a) for a, b in zip(node, node[1:])][:2], [3, 3])  # exporters: 3 s only
+            procs = sorted({float(line.split("\t")[0]) for line in
+                            (tmp / "ev" / "process-samples.tsv").read_text().splitlines()})
+            offsets = [round(t - procs[0]) for t in procs]
+            self.assertEqual(offsets[:5], [0, 1, 2, 3, 6], offsets)  # 1 s steps for 4 s, then every 3 s
+            self.assertIn("process_start_interval\t1 s for the first 4 s",
+                          (tmp / "ev" / "job-info.tsv").read_text())
+            refused = subprocess.run([str(script), str(tmp / "ev2"), "--", "true"],
+                                     env=dict(env, START_SECONDS="x"), capture_output=True, text=True, timeout=30)
+            self.assertEqual(refused.returncode, 2)
 
 
 class SamplerTests(unittest.TestCase):

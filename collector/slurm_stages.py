@@ -165,11 +165,15 @@ def _length(seg):
     return seg["intervals"][-1]["end"] - seg["intervals"][0]["start"]
 
 
-def _smooth(segments, min_length):
-    """Join segments shorter than min_length to a neighbour, shortest first."""
+def _smooth(segments, min_length, keep=()):
+    """Join segments shorter than min_length to a neighbour, shortest first.
+
+    Segments of a program in keep (already a named stage of the workflow)
+    stay, however short.
+    """
     segments = _merge_runs(segments)
     while len(segments) > 1:
-        short = [i for i, seg in enumerate(segments) if _length(seg) < min_length]
+        short = [i for i, seg in enumerate(segments) if _length(seg) < min_length and seg["key"] not in keep]
         if not short:
             break
         i = min(short, key=lambda j: _length(segments[j]))
@@ -186,8 +190,13 @@ def _smooth(segments, min_length):
     return segments
 
 
-def detect_stages(samples, min_fraction=MIN_STAGE_FRACTION, max_stages=MAX_STAGES):
-    """Stages found in process samples; [] if there are fewer than two."""
+def detect_stages(samples, min_fraction=MIN_STAGE_FRACTION, max_stages=MAX_STAGES, keep=()):
+    """Stages found in process samples; [] if there are fewer than two.
+
+    keep: programs that are already named stages of the workflow; their parts
+    stay stages even when shorter than the minimum, so that the runs of one
+    workflow get the same stages whatever their length.
+    """
     intervals = _intervals(samples)
     if not intervals:
         return []
@@ -203,10 +212,11 @@ def detect_stages(samples, min_fraction=MIN_STAGE_FRACTION, max_stages=MAX_STAGE
     step = statistics.median(iv["end"] - iv["start"] for iv in intervals)
     min_length = max(MIN_STAGE_INTERVALS * step, min_fraction * window)
     segments = [dict(key=iv["stage_key"], intervals=[iv]) for iv in intervals]
-    segments = _smooth(segments, min_length)
+    keep = set(keep)
+    segments = _smooth(segments, min_length, keep)
     while len(segments) > max_stages:
         min_length *= 1.5
-        segments = _smooth(segments, min_length)
+        segments = _smooth(segments, min_length, keep if len(keep) < max_stages else ())
     if len(segments) < 2:
         return []
     seen = {}
@@ -243,6 +253,11 @@ def default_names_file(workflow_uri, root=None):
     slug = re.sub(r"[^a-z0-9]+", "-", re.split(r"[/#]", workflow_uri.rstrip("/#"))[-1].lower()).strip("-")
     root = Path(root) if root else Path.home() / ".fonda-vivo" / "stage-names"
     return root / f"{slug or 'workflow'}.tsv"
+
+
+def named_programs(path):
+    """Programs that have a stage name (not '-') in the stage names file."""
+    return {key.split("#")[0] for key, name in read_names(path).items() if name != "-"}
 
 
 def read_names(path):

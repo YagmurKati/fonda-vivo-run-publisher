@@ -54,7 +54,12 @@ line of each program). From that file the collector finds the stages:
   neighbouring stage (the same program on both sides, otherwise the shorter
   neighbour), so a short helper such as a mesh generator joins the case
   preparation around it, while a short preparation before a long simulation
-  stays a stage; at most 12 stages;
+  stays a stage; a program that already has a stage name in the workflow
+  stays a stage however short, so long and short runs of a workflow get the
+  same stages; at most 12 stages;
+- during the first minute (`START_SECONDS`, default 60) the job's own programs
+  are read at 1-second steps, so a short start-up stage is seen; node power
+  and CPU are read every `SAMPLE_INTERVAL` seconds as before;
 - each stage gets its start, end, CPU time (scaled to the job's `TotalCPU`),
   peak memory and its share of the job's energy and carbon.
 

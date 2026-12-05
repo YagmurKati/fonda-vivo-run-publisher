@@ -798,9 +798,10 @@ def main(argv=None):
     summary["stages"] = []
     process_samples = args.evidence_dir / "process-samples.tsv"
     if not summary["nextflow_trace"] and not args.no_stages and process_samples.exists():
-        found = slurm_stages.detect_stages(slurm_stages.read_process_samples(process_samples))
+        names_file = args.stage_names or slurm_stages.default_names_file(args.workflow_uri)
+        found = slurm_stages.detect_stages(slurm_stages.read_process_samples(process_samples),
+                                           keep=slurm_stages.named_programs(names_file))
         if found:
-            names_file = args.stage_names or slurm_stages.default_names_file(args.workflow_uri)
             named = slurm_stages.resolve_names(found, names_file, args.workflow_uri, args.confirm_stages)
             summary["stages"] = slurm_stages.measure(
                 named, summary["cpu_seconds"], summary["energy_joules"],

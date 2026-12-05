@@ -14,7 +14,10 @@
 # At the same moments the command's own processes are read from /proc and
 # appended to EVIDENCE_DIR/process-samples.tsv, one line per distinct command:
 #   epoch_seconds  process_count  cpu_seconds  rss_kb  comm  command_line
-# (cpu_seconds: user + system CPU time of those processes so far). The collector
+# (cpu_seconds: user + system CPU time of those processes so far). During the
+# first START_SECONDS (default 60) the processes alone (not the exporters) are
+# also read at 1-second steps, so that short start-up phases such as a case
+# preparation are seen. The collector
 # uses these lines to find the stages of the run (which program used the CPU
 # when). The file stays in the evidence directory; only the stage names that
 # the user confirms, with their times and totals, are published.
@@ -51,6 +54,11 @@ shift 2
 NODE_EXPORTER_URL="${NODE_EXPORTER_URL:-http://localhost:9100/metrics}"
 IPMI_EXPORTER_URL="${IPMI_EXPORTER_URL:-http://localhost:9290/metrics}"
 SAMPLE_INTERVAL="${SAMPLE_INTERVAL:-10}"
+START_SECONDS="${START_SECONDS:-60}"
+if ! [[ "$START_SECONDS" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+  printf 'ERROR: START_SECONDS must be a number of seconds (0 = no faster start).\n' >&2
+  exit 2
+fi
 if ! [[ "$SAMPLE_INTERVAL" =~ ^[0-9]+([.][0-9]+)?$ ]] || ! awk -v i="$SAMPLE_INTERVAL" 'BEGIN { exit !(i > 0) }'; then
   printf 'ERROR: SAMPLE_INTERVAL must be a positive number of seconds.\n' >&2
   exit 2
@@ -133,6 +141,7 @@ sample() {
   printf 'slurm_job_id\t%s\n' "${SLURM_JOB_ID:-}"
   printf 'hostname\t%s\n' "$(hostname -s)"
   printf 'sample_interval_seconds\t%s\n' "$SAMPLE_INTERVAL"
+  printf 'process_start_interval\t1 s for the first %s s\n' "$START_SECONDS"
   printf 'command_start_epoch\t%s\n' "$(date +%s.%N)"
 } > "$EVIDENCE_DIR/job-info.tsv"
 "$(dirname "$0")/node-info.sh" > "$EVIDENCE_DIR/node-info.tsv" 2>/dev/null || true
@@ -203,6 +212,25 @@ sample
   done
 ) &
 SAMPLER_PID=$!
+# The job's processes alone, at 1-second steps during the first START_SECONDS
+# (skipped where a regular sample falls).
+START_PID=""
+if awk -v f="$START_SECONDS" -v i="$SAMPLE_INTERVAL" 'BEGIN { exit !(f > 0 && i > 1) }'; then
+  (
+    trap - TERM INT HUP USR1 USR2
+    k=1
+    while awk -v k="$k" -v f="$START_SECONDS" 'BEGIN { exit !(k < f) }'; do
+      read -r pause < <(awk -v s="$first_sample_start" -v k="$k" -v t="$(date +%s.%N)" \
+        'BEGIN { p = s + k - t; printf "%.6f\n", (p > 0 ? p : 0) }')
+      sleep "$pause"
+      if awk -v k="$k" -v i="$SAMPLE_INTERVAL" 'BEGIN { r = k % i; exit !(r > 0.3 && r < i - 0.3) }'; then
+        processes "$(date +%s.%N)"
+      fi
+      k=$((k + 1))
+    done
+  ) &
+  START_PID=$!
+fi
 
 # wait returns early when a signal arrives; wait again until the command ends.
 while :; do
@@ -211,8 +239,8 @@ while :; do
   kill -0 "$CMD_PID" 2>/dev/null || break
 done
 
-kill "$SAMPLER_PID" 2>/dev/null
-wait "$SAMPLER_PID" 2>/dev/null
+kill "$SAMPLER_PID" ${START_PID:+"$START_PID"} 2>/dev/null
+wait "$SAMPLER_PID" ${START_PID:+"$START_PID"} 2>/dev/null
 sample
 [[ -n "$HASH_PID" ]] && wait "$HASH_PID" 2>/dev/null
 rm -rf "$SAMPLER_TMP"
