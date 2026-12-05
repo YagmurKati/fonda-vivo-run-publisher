@@ -150,6 +150,20 @@ Runs are public. To hide one, add `--visibility logged-in` (only people logged
 in to VIVO) or `--visibility private` (only you). See
 [Who can see your run](../../docs/RUN_VISIBILITY.md).
 
+A job without Nextflow shows its stages first; for each stage whose name is
+not yet confirmed you are asked:
+
+```text
+Stages found from the job's processes:
+  1. Run case   (proposed)
+  2. Harvester pilot run   (proposed)
+  3. Run case, part 2   (proposed)
+Confirm the stage names. Press Enter to accept the proposal, type another name, or '-' to join the stage before it.
+  Stage 1 [Run case]: Case preparation
+```
+
+See [Stages of jobs without Nextflow](README.md#stages-of-jobs-without-nextflow).
+
 Expected at the end:
 
 ```text

@@ -13,7 +13,7 @@ run.
 | Cluster | The workflow is run with | A new workflow needs | Tested with |
 | --- | --- | --- | --- |
 | HPC@HU (Slurm) | Nextflow, inside one Slurm job | settings only | nf-core/rangeland |
-| HPC@HU (Slurm) | anything else inside one Slurm job: Python program, shell script, Snakemake | settings only; the run is recorded without stages and without a workflow engine | the collector's tests |
+| HPC@HU (Slurm) | anything else inside one Slurm job: Python program, shell script, Snakemake | settings only; stages are found from the job's processes and you confirm their names; no workflow engine | the collector's tests |
 | FONDA Kubernetes | Nextflow | settings only | the Nextflow profiles in the [README](../README.md#tested-workflow-profiles) |
 | FONDA Kubernetes | Apache Airflow, every task a `KubernetesPodOperator` pod | command options only | the FORCE DAG |
 | FONDA Kubernetes | Snakemake | new collector code | MG-3, MG-4, PopinSnake |
@@ -95,9 +95,11 @@ One-time setup: [Connect HPC@HU to VIVO](../examples/hpc-at-hu-slurm/CONNECT_HPC
 
 What a run without Nextflow contains: start, end, duration, status, CPU time,
 peak memory, energy, the carbon estimate, node hardware, run by, code link
-and commit. It
-has no workflow engine, no stages, no task count and no container images;
-these are read from the Nextflow log and trace.
+and commit, and its stages, found from the programs that used the CPU (you
+confirm their names when you publish; see
+[Stages of jobs without Nextflow](../examples/hpc-at-hu-slurm/README.md#stages-of-jobs-without-nextflow)).
+It has no workflow engine, no task count and no container images; these are
+read from the Nextflow log and trace.
 
 ## FONDA Kubernetes cluster with Nextflow
 

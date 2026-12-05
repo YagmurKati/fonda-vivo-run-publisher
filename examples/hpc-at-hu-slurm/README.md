@@ -34,9 +34,40 @@ Published example (nf-core/rangeland 1.0.0, test profile, with trace archive):
 | Workflow engine, Nextflow version, code version, commit | `.nextflow.log` (Nextflow jobs) |
 | Container images | Apptainer images named in `.nextflow.log` (Nextflow jobs) |
 | Task count, workflow stages | Nextflow execution trace (Nextflow jobs) |
+| Workflow stages of other jobs | the job's processes, read while the job runs; names confirmed by you, see below |
 | Trace archive | public HU-Box link, added by `archive-slurm-job.sh` (optional) |
 
 Not recorded: average memory. Slurm does not record memory use over time.
+
+## Stages of jobs without Nextflow
+
+A Nextflow run gets its stages from the Nextflow trace. For any other job,
+Python, R, Java, shell scripts, Snakemake or a compiled solver, the sampler
+also reads the job's own processes from `/proc` at every sample
+(`process-samples.tsv` in the evidence folder: CPU time, memory and command
+line of each program). From that file the collector finds the stages:
+
+- every sampling interval belongs to the program that used the most CPU in it;
+- consecutive intervals of the same program form a stage;
+- a stage shorter than three sampling intervals or 3% of the job joins a
+  neighbouring stage, so short helper programs do not become stages; at most
+  12 stages;
+- each stage gets its start, end, CPU time (scaled to the job's `TotalCPU`),
+  peak memory and its share of the job's energy and carbon.
+
+The collector proposes a name for each stage from the program, for example
+`Harvester pilot run` for `harvesterPilotRun` or `Mesh generation (blockMesh)`.
+The dry run shows the proposals. Publishing asks you to confirm or change each
+name; type `-` to join a stage to the one before it, or give neighbouring
+stages the same name to make them one. The names are kept in
+`~/.fonda-vivo/stage-names/<workflow>.tsv` (or `STAGE_NAMES_FILE`): later runs
+of the same workflow use them without asking, so the stages of all runs line up
+on the workflow page. Edit that file to rename a stage later.
+
+The command lines stay in the evidence folder; only the stage names and their
+values are published. To publish a run without stages:
+`publish-slurm-job.sh JOB_ID --no-stages`. A job that ran with an older
+sampler has no `process-samples.tsv` and is published without stages.
 
 ## Energy
 

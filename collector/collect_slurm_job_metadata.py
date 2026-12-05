@@ -17,6 +17,11 @@ IPMI measures the power of the whole node.
 
         job energy = node energy x (job CPU time / CPU time of everything on the node)
 
+Stages: a Nextflow run gets one stage per Nextflow process (from its trace).
+Any other job gets stages from process-samples.tsv (the programs that used
+the CPU, see slurm_stages.py), named by the user: the names are confirmed once
+per workflow and kept in a stage names file.
+
 No cluster or network writes; the Turtle file is published separately with
 publisher/publish_vivo.py.
 """
@@ -34,6 +39,8 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collect_nextflow_run_metadata import add_resource, ttl_literal as literal, ttl_uri as uri, ttl_label as label
+from collect_nextflow_run_metadata import slugify, workflow_stage_uri, workflow_stage_predicates
+import slurm_stages
 
 UTC = timezone.utc
 BASE = "http://example.org/vivo-import/run-metadata/"
@@ -577,6 +584,57 @@ def build_ttl(summary, args, tz):
                                ("prov:endedAtTime", local(datetime.fromtimestamp(proc["end"], UTC).isoformat())),
                                ("rm:durationSeconds", literal(round(proc["end"] - proc["start"])))]
             processes.append((proc_uri, predicates))
+    stages = s.get("stages") or []
+    if stages:
+        trace_types.append("job process samples (/proc, for the stages)")
+        interval = interval_text(s["sample_interval_actual_seconds"])
+        for number, stage in enumerate(stages, 1):
+            slug = slugify(stage["name"])
+            proc_uri = BASE + "process/" + key + "-" + slug
+            props.append(("rm:hasWorkflowProcess", uri(proc_uri)))
+            failed = number == len(stages) and s["status"] == "Failed"
+            begin = datetime.fromtimestamp(stage["start"], UTC).isoformat()
+            finish = datetime.fromtimestamp(stage["end"], UTC).isoformat()
+            predicates = [
+                ("rdf:type", "rm:WorkflowProcessRun"), ("rdf:type", "vivo:InformationResource"),
+                ("rdf:type", "prov:Activity"), ("rdfs:label", label(stage["name"])),
+                ("dcterms:title", label(stage["name"])), ("rm:jobName", literal(stage["name"])),
+                ("rm:isWorkflowProcessOf", uri(run)),
+                ("rm:runStatus", literal("Failed" if failed else "Succeeded")),
+                ("prov:startedAtTime", local(begin)), ("prov:endedAtTime", local(finish)),
+                ("rm:durationSeconds", literal(round(stage["end"] - stage["start"]))),
+                ("rm:durationCalculationMethod", literal(
+                    f"Stage {number} of {len(stages)}, found from the job's processes: each sampling interval "
+                    f"(about {interval} s) belongs to the program that used the most CPU in it; short "
+                    "segments join a neighbouring stage. Start and end are accurate to about one sampling "
+                    "interval. Stage name confirmed by the person who published the run.")),
+                ("rm:cpuTimeSeconds", literal(stage["cpu_seconds"])),
+                ("rm:cpuTimeCalculationMethod", literal(
+                    f"CPU time of the job's processes during this stage (user + system, from /proc, sampled about "
+                    f"every {interval} s), scaled so that the stages add up to the job's Slurm TotalCPU: "
+                    f"{100 * stage['cpu_share']:.1f}% of {s['cpu_seconds']:.1f} s.")),
+                ("rm:memoryPeakGB", literal(stage["memory_peak_gb"])),
+                ("rm:memoryCalculationMethod", literal(
+                    "Largest sum of the resident memory of the job's processes in the samples of this stage.")),
+                ("rm:energyKWh", literal(stage["energy_joules"] / 3_600_000)),
+                ("rm:energyCalculationMethod", literal(
+                    (f"Share of the job's energy ({s['energy_kwh']:.6f} kWh) by the node's sampled IPMI power "
+                     "during this stage" if s["whole_node"] else
+                     f"Share of the job's energy ({s['energy_kwh']:.6f} kWh) by the stage's share of the job's "
+                     "CPU time") + f": {100 * stage['energy_share']:.1f}%.")),
+                ("rm:energyCalculationUsesFallbackEstimate", literal(False))]
+            predicates += [("rm:taskName", literal(program)) for program in stage["programs"]]
+            carbon = s.get("carbon")
+            if carbon:
+                predicates += [("rm:carbonEmissionKgCO2e", literal(carbon["package_kg"] * stage["energy_share"])),
+                               ("rm:carbonIntensityAssumptionKgCO2ePerKWh", literal(carbon["intensity_kg_per_kwh"])),
+                               ("rm:carbonCalculationMethod", literal(
+                                   f"Share of the job's carbon estimate equal to the stage's energy share "
+                                   f"({100 * stage['energy_share']:.1f}%)."))]
+            processes.append((proc_uri, predicates))
+            stage_uri = workflow_stage_uri(BASE, args.workflow_uri, slug)
+            processes.append((stage_uri, [(p, o) for p, o in workflow_stage_predicates(
+                stage["name"], args.workflow_uri, run, proc_uri)]))
     props += [("rm:traceTypes", literal("; ".join(trace_types))),
               ("rm:traceDataFormat", literal("TSV and plain text"))]
     if args.trace_archive:
@@ -671,6 +729,14 @@ def build_args(argv=None):
                         help="Candidate Nextflow execution_trace files; the one matching the job is used (repeatable)")
     parser.add_argument("--timezone", default="Europe/Berlin", help="Time zone of sacct and Nextflow timestamps")
     parser.add_argument("--no-carbon", action="store_true", help="Do not look up grid carbon intensity")
+    parser.add_argument("--no-stages", action="store_true",
+                        help="Publish the run without stages (only for jobs without a Nextflow trace)")
+    parser.add_argument("--stage-names", type=Path,
+                        help="Stage names of this workflow (program<TAB>name); default "
+                             "~/.fonda-vivo/stage-names/<workflow>.tsv")
+    parser.add_argument("--confirm-stages", choices=("ask", "propose"), default="ask",
+                        help="ask: ask for names not yet in the stage names file (publishing); "
+                             "propose: show proposed names without asking (dry run)")
     parser.add_argument("--sacct-file", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     absolute_uri(args.workflow_uri, "--workflow-uri")
@@ -718,11 +784,27 @@ def main(argv=None):
         print("WARNING: none of the given Nextflow logs was written during this job; engine details left out.", file=sys.stderr)
     if args.nextflow_trace and not summary["nextflow_trace"]:
         print("WARNING: none of the given Nextflow traces matches this job; process details left out.", file=sys.stderr)
+    summary["stages"] = []
+    process_samples = args.evidence_dir / "process-samples.tsv"
+    if not summary["nextflow_trace"] and not args.no_stages and process_samples.exists():
+        found = slurm_stages.detect_stages(slurm_stages.read_process_samples(process_samples))
+        if found:
+            names_file = args.stage_names or slurm_stages.default_names_file(args.workflow_uri)
+            named = slurm_stages.resolve_names(found, names_file, args.workflow_uri, args.confirm_stages)
+            summary["stages"] = slurm_stages.measure(
+                named, summary["cpu_seconds"], summary["energy_joules"],
+                summary["fraction"] if summary["whole_node"] else None)
+        if not summary["stages"]:
+            print("NOTE: the job's processes show a single stage; the run is published without stages.",
+                  file=sys.stderr)
     summary["carbon"] = None if args.no_carbon else fetch_carbon_optional(summary)
     ttl, run = build_ttl(summary, args, tz)
     args.output_dir.mkdir(parents=True)
     (args.output_dir / "run.ttl").write_text(ttl + "\n")
     public = {k: v for k, v in summary.items() if k != "fraction"}
+    public["stages"] = [{k: v for k, v in st.items() if k in (
+        "name", "key", "programs", "start", "end", "cpu_seconds", "energy_joules", "memory_peak_gb")}
+        for st in summary["stages"]]
     if public["carbon"]:
         public["carbon"] = {k: v for k, v in public["carbon"].items() if k not in ("attempts",)}
     public["run_uri"] = run
