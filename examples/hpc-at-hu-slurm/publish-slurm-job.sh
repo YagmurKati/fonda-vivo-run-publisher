@@ -8,10 +8,10 @@
 #   confirm names that are not yet in the stage names file of the workflow
 #   (STAGE_NAMES_FILE, default ~/.fonda-vivo/stage-names/<workflow>.tsv).
 # --update-workflow: write the workflow page details again (purpose,
-#   subprojects, application domain, publications, code link, languages). They
-#   are written with the first run (WORKFLOW_LABEL set) and asked for then,
-#   unless WORKFLOW_DESCRIPTION, SUBPROJECT_URIS, APPLICATION_DOMAIN_URI and
-#   PUBLICATION_URIS are set; answers are kept in WORKFLOW_INFO_FILE (default
+#   subprojects, research field, application domain, publications, code link,
+#   languages). They are written with the first run (WORKFLOW_LABEL set) and
+#   asked for then, unless WORKFLOW_DESCRIPTION, SUBPROJECT_URIS,
+#   RESEARCH_FIELD_URI, APPLICATION_DOMAIN_URI and PUBLICATION_URIS are set; answers are kept in WORKFLOW_INFO_FILE (default
 #   ~/.fonda-vivo/workflows/<workflow>.tsv).
 # --no-parameters: publish without the run's settings and input files. Otherwise
 #   the settings found (command-line options, VIVO_PARAMETER_FILES, vivo-param)
@@ -64,6 +64,7 @@ if [[ "$UPDATE_WORKFLOW" == "1" ]]; then collector_args+=(--update-workflow); fi
 IFS=',' read -r -a subprojects <<< "${SUBPROJECT_URIS:-}"
 for s in "${subprojects[@]}"; do [[ -n "$s" ]] && collector_args+=(--subproject-uri "$s"); done
 [[ -n "${APPLICATION_DOMAIN_URI:-}" ]] && collector_args+=(--application-domain-uri "$APPLICATION_DOMAIN_URI")
+[[ -n "${RESEARCH_FIELD_URI:-}" ]] && collector_args+=(--research-field-uri "$RESEARCH_FIELD_URI")
 IFS=',' read -r -a publications <<< "${PUBLICATION_URIS:-}"
 for p in "${publications[@]}"; do [[ -n "$p" ]] && collector_args+=(--publication-uri "$p"); done
 [[ -n "${WORKFLOW_INFO_FILE:-}" ]] && collector_args+=(--workflow-info-file "$WORKFLOW_INFO_FILE")

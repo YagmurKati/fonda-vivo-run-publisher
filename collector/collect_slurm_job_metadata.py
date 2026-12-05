@@ -698,6 +698,7 @@ def build_ttl(summary, args, tz):
         workflow += [("rm:language", uri(language)) for language in args.language_uri]
         workflow += [("rm:subproject", uri(v)) for v in workflow_info.split(info.get("subprojects"))]
         workflow += [("rm:applicationDomain", uri(v)) for v in workflow_info.split(info.get("application_domain"))]
+        workflow += [("rm:researchField", uri(v)) for v in workflow_info.split(info.get("research_field"))]
         for publication in workflow_info.split(info.get("publications")):
             workflow += [("rm:usedInPublication", uri(publication)),
                          ("rm:describesSoftwareExecution", uri(publication))]
@@ -759,12 +760,13 @@ def build_args(argv=None):
     parser.add_argument("--workflow-description", default="", help="Purpose of a new workflow (workflow page)")
     parser.add_argument("--subproject-uri", action="append", default=[], help="FONDA subproject (repeatable)")
     parser.add_argument("--application-domain-uri", default="", help="Application domain of the workflow")
+    parser.add_argument("--research-field-uri", default="", help="Research field of the workflow")
     parser.add_argument("--publication-uri", action="append", default=[],
                         help="Publication in VIVO that uses the workflow (repeatable)")
     parser.add_argument("--workflow-info-file", type=Path,
                         help="Saved answers for the workflow page; default ~/.fonda-vivo/workflows/<workflow>.tsv")
     parser.add_argument("--update-workflow", action="store_true",
-                        help="Write the workflow page details again (purpose, subprojects, domain, publications, "
+                        help="Write the workflow page details again (purpose, subprojects, field, domain, publications, "
                              "code link, languages), also when WORKFLOW_LABEL is empty")
     parser.add_argument("--no-parameters", action="store_true",
                         help="Publish the run without its settings, input files and configuration ID")
@@ -785,6 +787,7 @@ def build_args(argv=None):
         absolute_uri(researcher, "--responsible-researcher-uri")
     for value, name in [*[(s, "--subproject-uri") for s in args.subproject_uri],
                         (args.application_domain_uri, "--application-domain-uri"),
+                        (args.research_field_uri, "--research-field-uri"),
                         *[(p, "--publication-uri") for p in args.publication_uri]]:
         if value:
             absolute_uri(value, name)
@@ -855,12 +858,14 @@ def main(argv=None):
     summary["workflow_info"] = None
     if args.workflow_label or args.update_workflow:
         preset = {"purpose": args.workflow_description, "subprojects": ",".join(args.subproject_uri),
-                  "application_domain": args.application_domain_uri, "publications": ",".join(args.publication_uri)}
+                  "research_field": args.research_field_uri, "application_domain": args.application_domain_uri,
+                  "publications": ",".join(args.publication_uri)}
         info_file = args.workflow_info_file or workflow_info.default_file(args.workflow_uri)
         info = workflow_info.resolve(info_file, args.workflow_uri, {k: v for k, v in preset.items() if v},
                                      args.confirm_stages, True)
         for value in (workflow_info.split(info.get("subprojects")) + workflow_info.split(info.get("publications"))
-                      + workflow_info.split(info.get("application_domain"))):
+                      + workflow_info.split(info.get("application_domain"))
+                      + workflow_info.split(info.get("research_field"))):
             absolute_uri(value, "workflow page address")
         summary["workflow_info"] = info
     summary["carbon"] = None if args.no_carbon else fetch_carbon_optional(summary)

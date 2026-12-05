@@ -488,6 +488,7 @@ page gets:
 | Code link, languages | `CODE_REPO_URL`, `LANGUAGE_URIS` |
 | Purpose | asked: one or two sentences, what the workflow does and why |
 | Subprojects | asked: numbers from the list of FONDA subprojects in VIVO |
+| Research field (the "Field" list of the Workflows page) | asked: one number from the list of fields in VIVO |
 | Application domain | asked: one number from the list of domains in VIVO |
 | Publications | asked: VIVO addresses of publications that use the workflow |
 | Compute cluster, runs, stages | automatic |
@@ -499,24 +500,29 @@ The workflow page is new. Describe the workflow (Enter = leave empty; can be add
    1. A1: Query-driven Validation of Distributed DAWs
    ...
   Numbers of the subprojects (for example: 2 5), Enter = none: 7
+  Research fields:
+   1. Biology
+   ...
+  Number of the research field, Enter = none (missing: e-mail the administrator): 4
   Application domains:
    1. Bioinformatics
    ...
-  Number of the application domain, Enter = none (missing domain: e-mail the administrator): 2
+  Number of the application domain, Enter = none (missing: e-mail the administrator): 2
   Publications in VIVO that use this workflow (...), Enter = none:
 ```
 
 - The lists are read from VIVO when you publish, so they are always current.
 - A publication's address: open its page in VIVO and take the part after
   `uri=` (as for your person address, step A5).
-- Your domain is not in the list: press Enter and e-mail
+- Your field or domain is not in the list: press Enter and e-mail
   [yagmur.kati@hu-berlin.de](mailto:yagmur.kati@hu-berlin.de) to add it.
 - The answers are kept in `~/.fonda-vivo/workflows/<SHORT-NAME>.tsv`. To fill
   in something later, edit that file and publish any run of the workflow with
   `--update-workflow`. To change something already on the page, e-mail
   the administrator: publishing adds values, it does not remove old ones.
 - Instead of answering, you can set `WORKFLOW_DESCRIPTION`, `SUBPROJECT_URIS`,
-  `APPLICATION_DOMAIN_URI` and `PUBLICATION_URIS` in the settings file (B3).
+  `RESEARCH_FIELD_URI`, `APPLICATION_DOMAIN_URI` and `PUBLICATION_URIS` in the
+  settings file (B3).
 
 ## Stages
 

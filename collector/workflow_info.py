@@ -5,14 +5,15 @@ WORKFLOW_LABEL is set), or again with --update-workflow:
 
   purpose             rm:purpose and dcterms:description (one or two sentences)
   subprojects         rm:subproject           (FONDA subprojects, from VIVO)
+  research field      rm:researchField        (one field, from VIVO: the "Field" list of the Workflows page)
   application domain  rm:applicationDomain    (one domain, from VIVO)
   publications        rm:usedInPublication and rm:describesSoftwareExecution
   code link           rm:workflowCodeLink     (CODE_REPO_URL)
   languages           rm:language             (LANGUAGE_URIS)
 
-Purpose, subprojects, domain and publications come from the settings file
-(WORKFLOW_DESCRIPTION, SUBPROJECT_URIS, APPLICATION_DOMAIN_URI,
-PUBLICATION_URIS) or are asked when publishing; the answers are kept in
+Purpose, subprojects, field, domain and publications come from the settings
+file (WORKFLOW_DESCRIPTION, SUBPROJECT_URIS, RESEARCH_FIELD_URI,
+APPLICATION_DOMAIN_URI, PUBLICATION_URIS) or are asked when publishing; the answers are kept in
 ~/.fonda-vivo/workflows/<workflow>.tsv. The lists of subprojects and domains
 are read from VIVO's public list service, so new entries appear without a
 change here.
@@ -29,7 +30,8 @@ import slurm_stages
 VIVO = "https://vivo-fonda.hu-berlin.de/vivo"
 SUBPROJECT_CLASS = "https://fonda.hu-berlin.de/vocab#Subproject"
 DOMAIN_CLASS = "http://example.org/ontology/run-metadata#ApplicationDomain"
-KEYS = ("purpose", "subprojects", "application_domain", "publications")
+FIELD_CLASS = "http://example.org/ontology/run-metadata#ResearchField"
+KEYS = ("purpose", "subprojects", "research_field", "application_domain", "publications")
 
 
 def default_file(workflow_uri, root=None):
@@ -55,7 +57,7 @@ def write(path, workflow_uri, info):
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"# Workflow page of {workflow_uri}",
              "# purpose<TAB>text; subprojects / publications<TAB>addresses separated by commas;",
-             "# application_domain<TAB>one address. An empty value means none. Edit freely."]
+             "# research_field, application_domain<TAB>one address. An empty value means none. Edit freely."]
     lines += [f"{key}\t{info.get(key, '')}" for key in KEYS]
     path.write_text("\n".join(lines) + "\n")
 
@@ -124,8 +126,8 @@ def resolve(info_file, workflow_uri, preset, mode, new_workflow, stdin=None, str
         return info
     if mode != "ask":
         print("The workflow page is new: when you publish you will be asked for its purpose, subprojects, "
-              "application domain and publications (or set WORKFLOW_DESCRIPTION, SUBPROJECT_URIS, "
-              "APPLICATION_DOMAIN_URI, PUBLICATION_URIS).", file=stream)
+              "research field, application domain and publications (or set WORKFLOW_DESCRIPTION, "
+              "SUBPROJECT_URIS, RESEARCH_FIELD_URI, APPLICATION_DOMAIN_URI, PUBLICATION_URIS).", file=stream)
         return info
     if not stdin.isatty():
         print(f"NOTE: the workflow page is published without {', '.join(missing)}: no terminal to ask. "
@@ -142,6 +144,7 @@ def resolve(info_file, workflow_uri, preset, mode, new_workflow, stdin=None, str
             raise ValueError("no answer; the workflow page details were not saved")
         info["purpose"] = line.strip()
     for key, class_uri, label, many in (("subprojects", SUBPROJECT_CLASS, "FONDA subprojects", True),
+                                        ("research_field", FIELD_CLASS, "Research fields", False),
                                         ("application_domain", DOMAIN_CLASS, "Application domains", False)):
         if key not in missing:
             continue
@@ -154,8 +157,9 @@ def resolve(info_file, workflow_uri, preset, mode, new_workflow, stdin=None, str
             options = []
         else:
             print(f"  {label}:", file=stream)
+        what = "research field" if key == "research_field" else "application domain"
         prompt = ("  Numbers of the subprojects (for example: 2 5), Enter = none: " if many else
-                  "  Number of the application domain, Enter = none (missing domain: e-mail the administrator): ")
+                  f"  Number of the {what}, Enter = none (missing: e-mail the administrator): ")
         info[key] = ",".join(_choose(stdin, stream, prompt, options, many))
     if "publications" in missing:
         while True:

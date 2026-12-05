@@ -253,7 +253,7 @@ class CollectorTests(unittest.TestCase):
         (ev / "process-samples.tsv").write_text("".join(lines))
         self.names = self.root / "names.tsv"
         self.info = self.root / "workflow.tsv"
-        self.info.write_text("purpose\t\nsubprojects\t\napplication_domain\t\npublications\t\n")
+        self.info.write_text("purpose\t\nsubprojects\t\nresearch_field\t\napplication_domain\t\npublications\t\n")
 
     def tearDown(self):
         self.tmp.cleanup()

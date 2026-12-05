@@ -19,7 +19,9 @@ LISTS = {"subprojects": [(SUB + "a1", "A1: Query-driven"), (SUB + "b6", "B6: Ene
          "application_domain": [("http://example.org/vivo-import/run-metadata/domain/bioinformatics",
                                  "Bioinformatics"),
                                 ("http://example.org/vivo-import/run-metadata/domain/cfd",
-                                 "Computational Fluid Dynamics")]}
+                                 "Computational Fluid Dynamics")],
+         "research_field": [("http://example.org/vivo-import/run-metadata/field/biology", "Biology"),
+                            ("http://example.org/vivo-import/run-metadata/field/physics", "Physics")]}
 
 
 class TtyInput(io.StringIO):
@@ -61,11 +63,12 @@ class ResolveTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_ask_once(self):
-        answers = TtyInput("Simulates a damped harvester in turbulence.\n2 3\n9\n2\nnot-an-address\n\n")
+        answers = TtyInput("Simulates a damped harvester in turbulence.\n2 3\n2\n9\n2\nnot-an-address\n\n")
         err = io.StringIO()
         info = wi.resolve(self.file, WORKFLOW, {}, "ask", True, stdin=answers, stream=err, lists=LISTS)
         self.assertEqual(info["purpose"], "Simulates a damped harvester in turbulence.")
         self.assertEqual(info["subprojects"], SUB + "b6," + SUB + "s1")
+        self.assertEqual(info["research_field"], "http://example.org/vivo-import/run-metadata/field/physics")
         self.assertEqual(info["application_domain"], "http://example.org/vivo-import/run-metadata/domain/cfd")
         self.assertEqual(info["publications"], "")
         self.assertEqual(err.getvalue().count("try again"), 2)
@@ -76,7 +79,7 @@ class ResolveTests(unittest.TestCase):
     def test_settings_preset_skip_questions(self):
         preset = {"purpose": "P", "subprojects": SUB + "a1", "application_domain": "", "publications": ""}
         info = wi.resolve(self.file, WORKFLOW, {k: v for k, v in preset.items() if v}, "ask", True,
-                          stdin=TtyInput("2\nhttps://vivo-fonda.hu-berlin.de/vivo/individual/pub1\n"),
+                          stdin=TtyInput("\n2\nhttps://vivo-fonda.hu-berlin.de/vivo/individual/pub1\n"),
                           stream=io.StringIO(), lists=LISTS)
         self.assertEqual(info["purpose"], "P")
         self.assertEqual(info["publications"], "https://vivo-fonda.hu-berlin.de/vivo/individual/pub1")
@@ -98,6 +101,7 @@ class CollectorTests(unittest.TestCase):
         self.info = self.root / "workflow.tsv"
         wi.write(self.info, WORKFLOW, {"purpose": "Simulates a damped harvester.", "subprojects": SUB + "s1",
                                        "application_domain": LISTS["application_domain"][1][0],
+                                       "research_field": LISTS["research_field"][1][0],
                                        "publications": ""})
 
     def tearDown(self):
@@ -128,6 +132,7 @@ class CollectorTests(unittest.TestCase):
         self.assertIn('rm:purpose "Simulates a damped harvester."@en', page)
         self.assertIn(f"rm:subproject <{SUB}s1>", page)
         self.assertIn("rm:applicationDomain <http://example.org/vivo-import/run-metadata/domain/cfd>", page)
+        self.assertIn("rm:researchField <http://example.org/vivo-import/run-metadata/field/physics>", page)
         self.assertIn('rm:workflowCodeLink "https://github.com/YagmurKati/harvester-openfoam-verification"', page)
         self.assertIn("rm:language <http://example.org/vivo-import/run-metadata/language/python>", page)
 
