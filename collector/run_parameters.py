@@ -347,7 +347,8 @@ def resolve(parameters, settings_file, workflow_uri, mode, stdin=None, stream=No
                 break
             except ValueError as exc:
                 print(f"    {exc}; try again.", file=stream)
-        stream.write("Add units and meanings for the shown settings now? y = yes, Enter = no: ")
+        stream.write(f"Add units and meanings for the shown settings now? y = yes, Enter = no "
+                     f"(you can also add them later in {settings_file}): ")
         stream.flush()
         details = stdin.readline().strip().lower() in ("y", "yes", "j", "ja")
         for number, p in numbered.items():

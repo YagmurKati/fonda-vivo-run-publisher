@@ -378,17 +378,15 @@ grep -E "rdfs:label|gitCommit|codeCommitLink|rm:language|runOperator|responsible
 examples/hpc-at-hu-slurm/publish-slurm-job.sh "$JOB"
 ```
 
-The first run of a workflow stops at each stage and asks for its name (see
-[Stages](#stages)), then asks which settings to show (see
-[Settings and input files](#settings-and-input-files)):
+The first run of a workflow asks three things, in this order:
 
-```text
-  Stage 1 [Run case]: Case preparation
-  Stage 2 [Harvester pilot run]: CFD and mechanics simulation
-```
+1. the name of each stage (see [Stages](#stages));
+2. which settings to show (see [Settings and input files](#settings-and-input-files));
+3. what the workflow page says (see [The workflow page](#the-workflow-page)).
 
-Later runs of the workflow use the saved names and choices and ask only for
-what is new.
+
+Later runs of the workflow use the saved answers and ask only for what is
+new.
 
 Expected at the end:
 
@@ -414,8 +412,7 @@ sed -i 's/^WORKFLOW_LABEL=.*/WORKFLOW_LABEL=""/' ~/.fonda-vivo/<SHORT-NAME>.env
 Open the `VIVO page` link: title, run by, stages, settings, input files,
 configuration ID, commit link, link to the workflow. The workflow is listed at https://vivo-fonda.hu-berlin.de/vivo/workflows.
 
-Missing on the workflow page (purpose, subproject, application domain,
-publication) and any change of the title: e-mail
+Changes of the title or of values already on the workflow page: e-mail
 [yagmur.kati@hu-berlin.de](mailto:yagmur.kati@hu-berlin.de) with the workflow
 address.
 
@@ -478,6 +475,48 @@ Add units and meanings for the shown settings now? y = yes, Enter = no: y
   (`name<TAB>show|hide<TAB>unit<TAB>meaning`); edit the file to change them.
   Later runs ask only for settings that are new.
 - `--no-parameters` publishes a run without settings and input files.
+
+## The workflow page
+
+With the first published run (while `WORKFLOW_LABEL` is set), the workflow
+page gets:
+
+| On the workflow page | From |
+| --- | --- |
+| Title | `WORKFLOW_LABEL` |
+| Responsible researchers | `RESPONSIBLE_RESEARCHER_URIS` |
+| Code link, languages | `CODE_REPO_URL`, `LANGUAGE_URIS` |
+| Purpose | asked: one or two sentences, what the workflow does and why |
+| Subprojects | asked: numbers from the list of FONDA subprojects in VIVO |
+| Application domain | asked: one number from the list of domains in VIVO |
+| Publications | asked: VIVO addresses of publications that use the workflow |
+| Compute cluster, runs, stages | automatic |
+
+```text
+The workflow page is new. Describe the workflow (Enter = leave empty; can be added later):
+  Purpose (one or two sentences: what the workflow does and why): Simulates a ...
+  FONDA subprojects:
+   1. A1: Query-driven Validation of Distributed DAWs
+   ...
+  Numbers of the subprojects (for example: 2 5), Enter = none: 7
+  Application domains:
+   1. Bioinformatics
+   ...
+  Number of the application domain, Enter = none (missing domain: e-mail the administrator): 2
+  Publications in VIVO that use this workflow (...), Enter = none:
+```
+
+- The lists are read from VIVO when you publish, so they are always current.
+- A publication's address: open its page in VIVO and take the part after
+  `uri=` (as for your person address, step A5).
+- Your domain is not in the list: press Enter and e-mail
+  [yagmur.kati@hu-berlin.de](mailto:yagmur.kati@hu-berlin.de) to add it.
+- The answers are kept in `~/.fonda-vivo/workflows/<SHORT-NAME>.tsv`. To fill
+  in something later, edit that file and publish any run of the workflow with
+  `--update-workflow`. To change something already on the page, e-mail
+  the administrator: publishing adds values, it does not remove old ones.
+- Instead of answering, you can set `WORKFLOW_DESCRIPTION`, `SUBPROJECT_URIS`,
+  `APPLICATION_DOMAIN_URI` and `PUBLICATION_URIS` in the settings file (B3).
 
 ## Stages
 

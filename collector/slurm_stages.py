@@ -298,7 +298,9 @@ def _table(stages, names, proposals, stream):
     for i, st in enumerate(stages, 1):
         name = names.get(st["key"])
         shown = name if name else proposals[st["key"]] + "   (proposed)"
-        print(f"  {i}. {shown}\n     {_fmt(st['end'] - st['start'])}, {100 * st['observed_cpu'] / total:.0f}% of the "
+        share = 100 * st["observed_cpu"] / total
+        share = "<1" if 0 < share < 0.5 else f"{share:.0f}"
+        print(f"  {i}. {shown}\n     {_fmt(st['end'] - st['start'])}, {share}% of the "
               f"CPU time; programs: {', '.join(st['programs']) or st['program']}", file=stream)
 
 

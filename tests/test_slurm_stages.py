@@ -252,6 +252,8 @@ class CollectorTests(unittest.TestCase):
                 lines.append(f"{t:.3f}\t{count}\t{cpu:.2f}\t{rss}\t{comm}\t{cmd}\n")
         (ev / "process-samples.tsv").write_text("".join(lines))
         self.names = self.root / "names.tsv"
+        self.info = self.root / "workflow.tsv"
+        self.info.write_text("purpose\t\nsubprojects\t\napplication_domain\t\npublications\t\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -261,7 +263,8 @@ class CollectorTests(unittest.TestCase):
                 "--sacct-file", str(self.root / "sacct.txt"), "--workflow-uri", WORKFLOW,
                 "--workflow-label", "Energy harvesting from turbulence with a damped 2D body",
                 "--run-operator-uri", "https://fonda.hu-berlin.de/?page_id=2066#YagmurKati", "--no-carbon",
-                "--stage-names", str(self.names), "--no-parameters", *extra]
+                "--stage-names", str(self.names), "--no-parameters",
+                "--workflow-info-file", str(self.info), *extra]
         with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err, \
                 mock.patch("sys.stdin", stdin or io.StringIO("")):
             slurm.main(argv)

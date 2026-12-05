@@ -42,6 +42,7 @@ from collect_nextflow_run_metadata import add_resource, ttl_literal as literal, 
 from collect_nextflow_run_metadata import slugify, workflow_stage_uri, workflow_stage_predicates
 import slurm_stages
 import run_parameters
+import workflow_info
 
 UTC = timezone.utc
 BASE = "http://example.org/vivo-import/run-metadata/"
@@ -688,6 +689,18 @@ def build_ttl(summary, args, tz):
                     ("rdfs:label", label(args.workflow_label)), ("dcterms:title", label(args.workflow_label)),
                     ("rm:workflowName", literal(args.workflow_label))] + workflow
     workflow += [("rm:responsibleResearcher", uri(r)) for r in args.responsible_researcher_uri]
+    info = s.get("workflow_info")
+    if info is not None:
+        if info.get("purpose"):
+            workflow += [("rm:purpose", label(info["purpose"])), ("dcterms:description", label(info["purpose"]))]
+        if args.code_repo_url:
+            workflow.append(("rm:workflowCodeLink", literal(args.code_repo_url, "xsd:anyURI")))
+        workflow += [("rm:language", uri(language)) for language in args.language_uri]
+        workflow += [("rm:subproject", uri(v)) for v in workflow_info.split(info.get("subprojects"))]
+        workflow += [("rm:applicationDomain", uri(v)) for v in workflow_info.split(info.get("application_domain"))]
+        for publication in workflow_info.split(info.get("publications")):
+            workflow += [("rm:usedInPublication", uri(publication)),
+                         ("rm:describesSoftwareExecution", uri(publication))]
     add_resource(lines, uri(args.workflow_uri), workflow)
     for researcher in args.responsible_researcher_uri:
         add_resource(lines, uri(researcher), [("rm:workflows", uri(args.workflow_uri))])
@@ -743,6 +756,16 @@ def build_args(argv=None):
     parser.add_argument("--confirm-stages", choices=("ask", "propose"), default="ask",
                         help="ask: ask for stage names and settings not yet confirmed for the workflow "
                              "(publishing); propose: show proposals without asking (dry run)")
+    parser.add_argument("--workflow-description", default="", help="Purpose of a new workflow (workflow page)")
+    parser.add_argument("--subproject-uri", action="append", default=[], help="FONDA subproject (repeatable)")
+    parser.add_argument("--application-domain-uri", default="", help="Application domain of the workflow")
+    parser.add_argument("--publication-uri", action="append", default=[],
+                        help="Publication in VIVO that uses the workflow (repeatable)")
+    parser.add_argument("--workflow-info-file", type=Path,
+                        help="Saved answers for the workflow page; default ~/.fonda-vivo/workflows/<workflow>.tsv")
+    parser.add_argument("--update-workflow", action="store_true",
+                        help="Write the workflow page details again (purpose, subprojects, domain, publications, "
+                             "code link, languages), also when WORKFLOW_LABEL is empty")
     parser.add_argument("--no-parameters", action="store_true",
                         help="Publish the run without its settings, input files and configuration ID")
     parser.add_argument("--parameters-file", type=Path,
@@ -760,6 +783,11 @@ def build_args(argv=None):
             absolute_uri(value, name)
     for researcher in args.responsible_researcher_uri:
         absolute_uri(researcher, "--responsible-researcher-uri")
+    for value, name in [*[(s, "--subproject-uri") for s in args.subproject_uri],
+                        (args.application_domain_uri, "--application-domain-uri"),
+                        *[(p, "--publication-uri") for p in args.publication_uri]]:
+        if value:
+            absolute_uri(value, name)
     args.run_operator_uri = (args.run_operator_uri or "").strip()
     if not args.run_operator_uri or "REPLACE_ME" in args.run_operator_uri:
         print("WARNING: RUN_OPERATOR_URI / --run-operator-uri is empty; the run will be published "
@@ -820,6 +848,21 @@ def main(argv=None):
             parameters = run_parameters.resolve(parameters, settings_file, args.workflow_uri, args.confirm_stages)
         summary["parameters"], summary["input_files"] = parameters, inputs
         summary["configuration_id"] = run_parameters.configuration_id(parameters, inputs)
+        if inputs:
+            print("Input files of the run:", file=sys.stderr)
+            for row in inputs:
+                print("  " + run_parameters.input_file_text(row), file=sys.stderr)
+    summary["workflow_info"] = None
+    if args.workflow_label or args.update_workflow:
+        preset = {"purpose": args.workflow_description, "subprojects": ",".join(args.subproject_uri),
+                  "application_domain": args.application_domain_uri, "publications": ",".join(args.publication_uri)}
+        info_file = args.workflow_info_file or workflow_info.default_file(args.workflow_uri)
+        info = workflow_info.resolve(info_file, args.workflow_uri, {k: v for k, v in preset.items() if v},
+                                     args.confirm_stages, True)
+        for value in (workflow_info.split(info.get("subprojects")) + workflow_info.split(info.get("publications"))
+                      + workflow_info.split(info.get("application_domain"))):
+            absolute_uri(value, "workflow page address")
+        summary["workflow_info"] = info
     summary["carbon"] = None if args.no_carbon else fetch_carbon_optional(summary)
     ttl, run = build_ttl(summary, args, tz)
     args.output_dir.mkdir(parents=True)

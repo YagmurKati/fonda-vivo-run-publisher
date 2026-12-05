@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Collect and publish one finished HPC@HU Slurm job. Run on the login node.
-# Usage: publish-slurm-job.sh JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages] [--no-parameters]
+# Usage: publish-slurm-job.sh JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages] [--no-parameters] [--update-workflow]
 # Settings come from ~/.fonda-vivo/slurm.env (see README.md).
 # --visibility: who may see the run page in VIVO; default RUN_VISIBILITY of slurm.env.
 # --no-stages: publish without stages. Otherwise the stages found in the job's
 #   processes are shown; a dry run proposes their names, publishing asks you to
 #   confirm names that are not yet in the stage names file of the workflow
 #   (STAGE_NAMES_FILE, default ~/.fonda-vivo/stage-names/<workflow>.tsv).
+# --update-workflow: write the workflow page details again (purpose,
+#   subprojects, application domain, publications, code link, languages). They
+#   are written with the first run (WORKFLOW_LABEL set) and asked for then,
+#   unless WORKFLOW_DESCRIPTION, SUBPROJECT_URIS, APPLICATION_DOMAIN_URI and
+#   PUBLICATION_URIS are set; answers are kept in WORKFLOW_INFO_FILE (default
+#   ~/.fonda-vivo/workflows/<workflow>.tsv).
 # --no-parameters: publish without the run's settings and input files. Otherwise
 #   the settings found (command-line options, VIVO_PARAMETER_FILES, vivo-param)
 #   are listed; publishing asks once per workflow which of them to show
@@ -15,7 +21,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 CONFIG="${FONDA_SLURM_ENV:-$HOME/.fonda-vivo/slurm.env}"
 usage() {
-  printf 'Usage: %s JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages] [--no-parameters]\n' "$0" >&2
+  printf 'Usage: %s JOB_ID [--dry-run] [--visibility public|logged-in|private] [--no-stages] [--no-parameters] [--update-workflow]\n' "$0" >&2
   exit 2
 }
 [[ $# -ge 1 ]] || usage
@@ -24,12 +30,14 @@ shift
 DRY_RUN=0
 NO_STAGES=0
 NO_PARAMETERS=0
+UPDATE_WORKFLOW=0
 VISIBILITY_ARG=""
 while (($#)); do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
     --no-stages) NO_STAGES=1 ;;
     --no-parameters) NO_PARAMETERS=1 ;;
+    --update-workflow) UPDATE_WORKFLOW=1 ;;
     --visibility) (($# >= 2)) || usage; VISIBILITY_ARG="$2"; shift ;;
     *) usage ;;
   esac
@@ -51,6 +59,14 @@ collector_args=(--job-id "$JOB_ID" --evidence-dir "$EVIDENCE_DIR" --output-dir "
 [[ -n "${WORKFLOW_LABEL:-}" ]] && collector_args+=(--workflow-label "$WORKFLOW_LABEL")
 if [[ "$NO_STAGES" == "1" ]]; then collector_args+=(--no-stages); fi
 if [[ "$NO_PARAMETERS" == "1" ]]; then collector_args+=(--no-parameters); fi
+if [[ "$UPDATE_WORKFLOW" == "1" ]]; then collector_args+=(--update-workflow); fi
+[[ -n "${WORKFLOW_DESCRIPTION:-}" ]] && collector_args+=(--workflow-description "$WORKFLOW_DESCRIPTION")
+IFS=',' read -r -a subprojects <<< "${SUBPROJECT_URIS:-}"
+for s in "${subprojects[@]}"; do [[ -n "$s" ]] && collector_args+=(--subproject-uri "$s"); done
+[[ -n "${APPLICATION_DOMAIN_URI:-}" ]] && collector_args+=(--application-domain-uri "$APPLICATION_DOMAIN_URI")
+IFS=',' read -r -a publications <<< "${PUBLICATION_URIS:-}"
+for p in "${publications[@]}"; do [[ -n "$p" ]] && collector_args+=(--publication-uri "$p"); done
+[[ -n "${WORKFLOW_INFO_FILE:-}" ]] && collector_args+=(--workflow-info-file "$WORKFLOW_INFO_FILE")
 [[ -n "${STAGE_NAMES_FILE:-}" ]] && collector_args+=(--stage-names "$STAGE_NAMES_FILE")
 [[ -n "${PARAMETERS_FILE:-}" ]] && collector_args+=(--parameters-file "$PARAMETERS_FILE")
 if [[ "$DRY_RUN" == "1" ]]; then collector_args+=(--confirm-stages propose); else collector_args+=(--confirm-stages ask); fi

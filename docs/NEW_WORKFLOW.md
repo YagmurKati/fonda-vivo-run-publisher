@@ -58,11 +58,11 @@ What the first published run writes on a new workflow page:
 | Compute cluster, list of runs | automatic | automatic |
 | Responsible researchers | `RESPONSIBLE_RESEARCHER_URIS` | `RESPONSIBLE_RESEARCHER_URIS` |
 | Workflow engine | not written | `ENGINE_URI` |
-| Purpose | not written | `WORKFLOW_DESCRIPTION` |
-| Code link | not written (the run has it) | `CODE_URI` |
-| Subproject | not written | `SUBPROJECT_URIS` |
-| Application domain | not written | `APPLICATION_DOMAIN_URI` |
-| Publication | not written | `PUBLICATION_URI` |
+| Purpose | asked, or `WORKFLOW_DESCRIPTION` | `WORKFLOW_DESCRIPTION` |
+| Code link | `CODE_REPO_URL` | `CODE_URI` |
+| Subproject | asked, or `SUBPROJECT_URIS` | `SUBPROJECT_URIS` |
+| Application domain | asked, or `APPLICATION_DOMAIN_URI` | `APPLICATION_DOMAIN_URI` |
+| Publication | asked, or `PUBLICATION_URIS` | `PUBLICATION_URI` |
 
 Fields that are not written, and later changes of the page, are made by the
 VIVO administrator: send an e-mail to
@@ -72,8 +72,8 @@ VIVO administrator: send an e-mail to
 
 Follow [Publish the runs of a new workflow from HPC@HU](NEW_WORKFLOW_HPC.md),
 step by step from the first setup to the published run: the code in Git, the
-VIVO login, the workflow's title and address, the job file, the stage names
-and the settings shown on the run page.
+VIVO login, the workflow's title and address, the job file, the stage names,
+the settings shown on the run page and the details of the workflow page.
 
 Any program works, as long as the whole run is one Slurm job on one node.
 Tasks that a workflow system submits as separate Slurm jobs are not included.
