@@ -26,7 +26,7 @@ need no DOI or accompanying publication.
 | Your cluster | Guide |
 | --- | --- |
 | FONDA Kubernetes cluster | this page |
-| HPC@HU (Slurm) | [HPC@HU guides](examples/hpc-at-hu-slurm/README.md) |
+| HPC@HU (Slurm) | new workflow: [step-by-step guide](docs/NEW_WORKFLOW_HPC.md); all guides: [HPC@HU guides](examples/hpc-at-hu-slurm/README.md) |
 | Any other cluster | [Connect another cluster to FONDA VIVO](examples/other-cluster/README.md) |
 
 Your workflow is not among the [tested profiles](#tested-workflow-profiles):

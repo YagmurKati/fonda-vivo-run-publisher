@@ -7,6 +7,10 @@ Prometheus.
 
 ## Guides
 
+New workflow, first time: follow
+[Publish the runs of a new workflow from HPC@HU](../../docs/NEW_WORKFLOW_HPC.md)
+from start to end. It covers everything below.
+
 1. [Connect HPC@HU to VIVO](CONNECT_HPC_TO_VIVO.md): one-time setup.
 2. [Collect and publish a run](COLLECT_AND_PUBLISH.md): for every run.
 3. [Archive a run's traces in HU-Box](ARCHIVE_TRACES.md): optional, for selected runs.
